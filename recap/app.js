@@ -576,6 +576,12 @@ function tick(now){
   ahead.forEach(getSync);
   render(pctx, pv.width, pv.height, t, getSync);
   requestAnimationFrame(tick);
+// tira a tela de abertura quando tudo carregou (fica no mínimo 0,6 s, pra não piscar)
+{
+  const el = $('splash');
+  const hide = () => setTimeout(() => el?.classList.add('out'), Math.max(0, 600 - performance.now()));
+  if (document.readyState === 'complete') hide(); else addEventListener('load', hide);
+}
 }
 const ICON_PAUSE = '<rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/>';
 const ICON_PLAY = '<path d="M4.5 2.8v10.4a.8.8 0 0 0 1.2.7l8.4-5.2a.8.8 0 0 0 0-1.4L5.7 2.1a.8.8 0 0 0-1.2.7z"/>';

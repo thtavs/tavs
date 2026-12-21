@@ -3,7 +3,7 @@
 @font-face{font-family:"Geist";src:url(geist-sans-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"Geist";src:url(geist-sans-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Geist";src:url(geist-sans-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:"Unbounded";src:url(unbounded-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Unbounded";src:url(unbounded-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:block}
 /* fontes usadas no texto dos vídeos */
 @font-face{font-family:"Covered By Your Grace";src:url(covered-by-your-grace-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Special Elite";src:url(special-elite-latin-400-normal.woff2) format("woff2");font-display:swap}
