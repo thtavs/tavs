@@ -117,9 +117,11 @@ main{max-width:1320px;margin:0 auto;padding:8px 20px 40px;display:grid;gap:var(-
 .hd h2{font-size:15px;font-weight:600;letter-spacing:-.01em}
 .hd small{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .models{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mo[data-k=rico]{grid-column:1/-1;min-height:104px;padding-right:110px}
 .mo{position:relative;text-align:left;border:0;border-radius:18px;padding:14px;min-height:132px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;overflow:hidden;color:#fff;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .15s,transform .15s}
 .mo[data-k=zoom]{background:var(--blue)}
 .mo[data-k=colagem]{background:var(--orange)}
+.mo[data-k=rico]{background:linear-gradient(165deg,#f6a05b 0%,#c6577a 55%,#4a3b8f 100%)}
 .mo b{font-size:16px;font-weight:600;position:relative}
 .mo small{font-size:12.5px;opacity:.85;line-height:1.3;position:relative}
 .mo[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff}
@@ -129,6 +131,8 @@ main{max-width:1320px;margin:0 auto;padding:8px 20px 40px;display:grid;gap:var(-
 .mo[data-k=zoom] .art::before{content:"";position:absolute;right:14px;top:14px;width:44px;height:56px;border-radius:6px;background:#ffffff38}
 .mo[data-k=zoom] .art::after{content:"";position:absolute;right:20px;top:20px;width:14px;height:18px;border-radius:3px;background:#fff}
 .mo[data-k=colagem] .art::before{content:"";position:absolute;right:30px;top:12px;width:34px;height:26px;border-radius:4px;background:#fff;box-shadow:-14px 20px 0 #ffffffb0,4px 36px 0 #ffffff70}
+.mo[data-k=rico] .art::before{content:"rico em";position:absolute;right:18px;top:34px;font:600 12px "TikTok Sans",Geist,sans-serif;color:#fff;text-align:center;width:90px}
+.mo[data-k=rico] .art::after{content:"TEMPO";position:absolute;right:18px;top:50px;font:500 24px "EB Garamond",Georgia,serif;letter-spacing:.02em;color:#fff;text-align:center;width:90px}
 .mo .ok{position:absolute;top:12px;left:12px;width:22px;height:22px;border-radius:50%;background:#fff;display:none;place-items:center}
 .mo .ok svg{width:12px;height:12px;stroke:#000;fill:none;stroke-width:2.4}
 .mo[aria-pressed=true] .ok{display:grid}
@@ -139,6 +143,7 @@ main{max-width:1320px;margin:0 auto;padding:8px 20px 40px;display:grid;gap:var(-
   <div class="models" id="models">
    <button type="button" class="mo" data-k="zoom" aria-pressed="true"><span class="art" aria-hidden="true"></span><span class="ok" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-4.8"/></svg></span><b>Zoom</b><small>A foto encolhe e revela a próxima</small></button>
    <button type="button" class="mo" data-k="colagem" aria-pressed="false"><span class="art" aria-hidden="true"></span><span class="ok" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-4.8"/></svg></span><b>Colagem</b><small>Fotos empilhando no ritmo</small></button>
+   <button type="button" class="mo" data-k="rico" aria-pressed="false"><span class="art" aria-hidden="true"></span><span class="ok" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-4.8"/></svg></span><b>Rico</b><small>“Em 2027 eu quero ser rico” no ritmo da música</small></button>
   </div>
  </section>
 
@@ -157,6 +162,7 @@ main{max-width:1320px;margin:0 auto;padding:8px 20px 40px;display:grid;gap:var(-
 .th button{position:absolute;top:4px;right:4px;width:26px;height:26px;border:0;border-radius:50%;background:#000a;display:grid;place-items:center;backdrop-filter:blur(6px)}
 .th button svg{width:10px;height:10px;stroke:#fff;stroke-width:1.8}
 .th.off{opacity:.35}
+.th.vd::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#000a center/9px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.5 1.5v7l6-3.5z' fill='%23fff'/%3E%3C/svg%3E");pointer-events:none}
 .th.ghost{opacity:.3}
 .hint{font-size:13px;color:var(--mute);margin-top:10px}
 </style>
@@ -164,7 +170,7 @@ main{max-width:1320px;margin:0 auto;padding:8px 20px 40px;display:grid;gap:var(-
   <div class="hd"><h2 id="h-fot">Fotos</h2><small id="count"></small></div>
   <label class="drop" id="drop" for="file">
    <span class="pl" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></span>
-   <span><b>Adicionar fotos</b><small>Toque ou arraste aqui · até 40 fotos. Elas ficam só no seu aparelho.</small></span>
+   <span><b id="dzT">Adicionar fotos</b><small id="dzS">Toque ou arraste aqui · até 50 fotos. Elas ficam só no seu aparelho.</small></span>
   </label>
   <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif" multiple>
   <div class="thumbs" id="thumbs"></div>
@@ -193,6 +199,10 @@ label.f input:focus{outline:none;border-color:var(--blue)}
    <p class="ex">Ex.: “meu 2026 em fotos”, “meu trabalho em 2026”</p>
    <div class="fonts" id="fonts" role="group" aria-label="Fonte"></div>
   </div>
+  <div id="txtRico" hidden>
+   <div class="seg two" id="gender" role="group" aria-label="Rico ou rica"><button type="button" data-k="o" aria-pressed="true">Rico<small>em 2027 eu quero ser rico</small></button><button type="button" data-k="a" aria-pressed="false">Rica<small>em 2027 eu quero ser rica</small></button></div>
+   <p class="ex">Frases do vídeo: rico em memórias, tempo, diversão, risadas, amigos e saúde.</p>
+  </div>
   <div id="txtCol" hidden>
    <label class="f">Cada palavra vira uma linha<input id="t2" value="ESSE FOI MEU 2026" maxlength="32" autocomplete="off" spellcheck="false"></label>
   </div>
@@ -202,6 +212,7 @@ label.f input:focus{outline:none;border-color:var(--blue)}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .seg button{background:var(--card2);border:0;border-radius:12px;padding:8px 6px;min-height:56px;font-weight:600;font-size:15px;transition:box-shadow .15s}
 .seg button small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.seg.two{grid-template-columns:1fr 1fr}
 .grp+.grp{margin-top:18px}
 .grp h3{font-size:13px;font-weight:500;color:var(--mute);margin:0 0 8px}
 </style>
@@ -218,6 +229,8 @@ label.f input:focus{outline:none;border-color:var(--blue)}
 .mu[data-k=vintage] .ic{background:var(--blue)}.mu[data-k=familia] .ic{background:var(--orange)}
 .mu .ic svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:1.6}
 .mu .tx{flex:1}.mu b{display:block;font-weight:600;font-size:15px}.mu small{display:block;font-size:12.5px;color:var(--mute)}
+.mu .tip{display:block;font-style:normal;font-size:12.5px;color:#8fa2ff;margin-top:2px}
+.mu[data-k=familia] .tip{color:#ff9a7a}
 .mu .len{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .mu .ck{flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #44444c}
 .mu[aria-pressed=true] .ck{background:var(--blue) center/12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.8' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E");box-shadow:none}
@@ -239,7 +252,7 @@ label.f input:focus{outline:none;border-color:var(--blue)}
 .foot svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6}
 </style>
 <footer class="foot">
- <span>Suas fotos são processadas no seu aparelho e não são enviadas a nenhum servidor.</span>
+ <span>Suas fotos e vídeos ficam no seu aparelho e não são enviados a nenhum servidor.</span>
  <a href="https://instagram.com/euthiagotavaress" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="3.5"/><circle cx="8" cy="8" r="2.8"/><circle cx="11.6" cy="4.4" r=".5" fill="currentColor"/></svg><b class="at">@euthiagotavaress</b></a>
 </footer>
 

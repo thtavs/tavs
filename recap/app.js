@@ -209,16 +209,115 @@ function renderCol(ctx, W, H, t, get){
   });
 }
 
+// =============== MODELO 3: RICO ===============
+// tempos medidos quadro a quadro no vídeo de referência; cada corte cai num toque da música
+const RC = {
+  W:1080, H:1920, dur:9.98,
+  cuts:[0, 1.967, 3.867, 4.833, 5.9, 6.867, 7.733, 8.767],   // 0 = abertura · 1 = tela preta · 2..7 = "rico em …"
+  inAt:3.0,                                                   // "em" aparece aqui, ainda na tela preta
+  words:['MEMÓRIAS', 'TEMPO', 'DIVERSÃO', 'RISADAS', 'AMIGOS', 'SAÚDE'],
+  small:'"TikTok Sans", Geist, sans-serif', big:'"EB Garamond", Georgia, serif',
+};
+RC.slots = 7;
+const rYear = () => { const d = new Date(); return d.getFullYear() + (d.getMonth() >= 6 ? 1 : 0); };
+const rWord = () => S.gender === 'a' ? 'rica' : 'rico';
+function rSlot(t){ let k = 0; while (k + 1 < RC.cuts.length && RC.cuts[k + 1] <= t) k++; return k; }
+const rMedia = k => (k === 0 ? 0 : k - 1) % S.photos.length;   // a tela preta (k = 1) não usa foto
+const rStart = k => RC.cuts[k];
+let rCal = null;
+function rFonts(ctx, W){
+  const ok = document.fonts.check(`600 50px ${RC.small}`) + document.fonts.check(`500 50px ${RC.big}`);
+  if (rCal && rCal.ok === ok && rCal.W === W) return rCal;
+  ctx.font = `600 100px ${RC.small}`;
+  const sm = 100*(.364*W)/ctx.measureText('I want to be rich').width;    // mesma largura da frase original
+  ctx.font = `500 100px ${RC.big}`;
+  const cap = ctx.measureText('M').actualBoundingBoxAscent || 66;
+  return rCal = {ok, W, sm, bg:100*(.0556*W)/cap};                        // mesma altura das maiúsculas
+}
+function rDrawable(i, get){
+  const p = S.photos[i]; if (!p) return null;
+  if (p.video){ const el = vidEl(p); if (el.readyState >= 2 && el.videoWidth) return el; }
+  return get(i);
+}
+function renderRico(ctx, W, H, t, get){
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const k = rSlot(t), F = rFonts(ctx, W);
+  if (k !== 1 && S.photos.length){
+    const i = rMedia(k), b = rDrawable(i, get);
+    if (b){
+      const bw = b.videoWidth || b.width, bh = b.videoHeight || b.height, a = W/H;
+      let sw = bw, sh = bh; if (bw/bh > a) sw = bh*a; else sh = bw/a;
+      const end = RC.cuts[k + 1] ?? RC.dur, z = S.photos[i].video ? 1 : 1 + .04*(t - rStart(k))/(end - rStart(k));   // foto: zoom bem lento
+      ctx.save(); ctx.translate(W/2, H/2); ctx.scale(z, z);
+      ctx.drawImage(b, (bw - sw)/2, (bh - sh)/2, sw, sh, -W/2, -H/2, W, H); ctx.restore();
+    }
+  }
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = F.sm*.25;
+  const small = (txt, x, y, align = 'center') => { ctx.font = `600 ${F.sm}px ${RC.small}`; ctx.textAlign = align; ctx.fillText(txt, x, y); };
+  if (k === 0){
+    let s = F.sm, phrase = `em ${rYear()} eu quero ser ${rWord()}`;
+    ctx.font = `600 ${s}px ${RC.small}`; const w = ctx.measureText(phrase).width;
+    if (w > W*.86){ s *= W*.86/w; }
+    ctx.font = `600 ${s}px ${RC.small}`; ctx.textAlign = 'center'; ctx.fillText(phrase, W/2, H*.406);
+  } else if (k === 1){
+    ctx.shadowBlur = 0;
+    ctx.font = `600 ${F.sm}px ${RC.small}`;
+    const full = `${rWord()} em`, x0 = W/2 - ctx.measureText(full).width/2;
+    small(t >= RC.inAt ? full : rWord(), x0, H*.383, 'left');
+  } else {
+    small(`${rWord()} em`, W/2, H*.385);
+    ctx.font = `500 ${F.bg}px ${RC.big}`; ctx.textAlign = 'center';
+    const word = RC.words[k - 2], ww = ctx.measureText(word).width;
+    if (ww > W*.9){ ctx.save(); ctx.translate(W/2, H*.436); ctx.scale(W*.9/ww, 1); ctx.fillText(word, 0, 0); ctx.restore(); }
+    else ctx.fillText(word, W/2, H*.436);
+  }
+  ctx.shadowBlur = 0;
+}
+
+// vídeos enviados pela pessoa: um <video> por arquivo, sem som (a trilha é a música do modelo)
+function vidEl(p){
+  if (p.el) return p.el;
+  const el = document.createElement('video');
+  el.muted = true; el.defaultMuted = true; el.playsInline = true; el.setAttribute('playsinline', ''); el.setAttribute('muted', '');
+  el.preload = 'auto'; el.loop = true; el.src = p.vurl;
+  return p.el = el;
+}
+let rCur = -1;
+function ricoSync(t, run){                 // prévia: o vídeo da cena atual toca do começo
+  const k = rSlot(t), i = k === 1 ? -1 : rMedia(k);
+  S.photos.forEach((p, j) => { if (p.el && j !== i && !p.el.paused) p.el.pause(); });
+  const p = S.photos[i]; if (!p?.video) { rCur = k; return; }
+  const el = vidEl(p);
+  if (rCur !== k){ rCur = k; try { el.currentTime = 0; } catch {} }
+  if (run && el.paused) el.play().catch(() => {}); else if (!run && !el.paused) el.pause();
+}
+const once = (el, ev, ms) => new Promise(r => { const f = () => { el.removeEventListener(ev, f); r(); }; el.addEventListener(ev, f); setTimeout(f, ms); });
+async function ricoSeek(t){                // exportação: posiciona o vídeo no quadro exato
+  const k = rSlot(t); if (k === 1) return;
+  const p = S.photos[rMedia(k)]; if (!p?.video) return;
+  const el = vidEl(p);
+  if (!el._primed){ el._primed = true; await el.play().catch(() => {}); el.pause(); }
+  if (el.readyState < 2) await once(el, 'loadeddata', 4000);
+  const d = el.duration || 1, target = Math.min((t - rStart(k)) % d, d - .04);
+  if (!el.paused) el.pause();
+  if (Math.abs(el.currentTime - target) > .01){ const w = once(el, 'seeked', 1500); el.currentTime = target; await w; }
+}
+
 // =============== estado ===============
-const S = {photos:[], model:'zoom', font:'maquina', fmt:'story', speed:'normal', music:'vintage', demo:true};
+const S = {photos:[], model:'zoom', font:'maquina', fmt:'story', speed:'normal', music:'vintage', gender:'o', demo:true};
 let uid = 0;
-const MAX = 40;                         // fotos por vídeo
+const MAX = 50;                         // fotos por vídeo (Zoom e Colagem)
+const maxN = () => S.model === 'rico' ? RC.slots : MAX;   // o Rico usa exatamente 7
+const IMG_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif', VID_ACCEPT = ',video/mp4,video/quicktime,video/webm';
 const MAX_BYTES = 30*1024*1024;         // 30 MB por foto
-const dims = () => S.model === 'colagem' ? {w:C.W, h:C.H} : FORMATS[S.fmt];
-const dur = () => S.model === 'colagem' ? C.dur : zDur(S.photos.length);
-const render = (ctx, W, H, t, get) => (S.model === 'colagem' ? renderCol : renderZoom)(ctx, W, H, t, get);
+const MAX_VIDEO = 300*1024*1024;        // 300 MB por vídeo
+const dims = () => S.model === 'colagem' ? {w:C.W, h:C.H} : S.model === 'rico' ? {w:RC.W, h:RC.H} : FORMATS[S.fmt];
+const dur = () => S.model === 'colagem' ? C.dur : S.model === 'rico' ? RC.dur : zDur(S.photos.length);
+const render = (ctx, W, H, t, get) => (S.model === 'colagem' ? renderCol : S.model === 'rico' ? renderRico : renderZoom)(ctx, W, H, t, get);
 function needed(t){
   if (S.model === 'colagem') return [...new Set(cVisible(t).map(cPhoto))];
+  if (S.model === 'rico'){ if (!S.photos.length) return []; const k = rSlot(t); return k === 1 ? [] : [rMedia(k)]; }
   const {w, h} = dims();
   return zChain(t, w, h).map(x => x[0]);
 }
@@ -250,16 +349,33 @@ function load(p){
 }
 function clearCache(){ for (const c of Object.values(caches)){ for (const b of c.values()) b.close?.(); c.clear(); } pending.clear(); }
 
-// confere o conteúdo do arquivo (não só o nome): JPEG, PNG, WEBP, GIF, HEIC/HEIF
-async function isImage(f){
-  if (!f || f.size < 12 || f.size > MAX_BYTES) return false;
+// confere o conteúdo do arquivo (não só o nome): JPEG, PNG, WEBP, GIF, HEIC/HEIF · vídeos MP4, MOV, WEBM
+async function mediaKind(f){
+  if (!f || f.size < 12) return null;
   const b = new Uint8Array(await f.slice(0, 16).arrayBuffer());
   const s = (a, z) => String.fromCharCode(...b.slice(a, z));
-  return (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF)
+  const img = (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF)
     || (b[0] === 0x89 && s(1,4) === 'PNG')
     || (s(0,4) === 'RIFF' && s(8,12) === 'WEBP')
     || s(0,3) === 'GIF'
     || (s(4,8) === 'ftyp' && /^(heic|heix|hevc|heim|heis|mif1|msf1|avif)$/.test(s(8,12)));
+  if (img) return f.size <= MAX_BYTES ? 'image' : null;
+  const vid = (s(4,8) === 'ftyp') || (b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3);
+  if (vid) return f.size <= MAX_VIDEO ? 'video' : null;
+  return null;
+}
+// 1º quadro do vídeo (vira a "foto" dele nos modelos Zoom e Colagem e na miniatura)
+async function videoFrame(p){
+  const el = document.createElement('video');
+  el.muted = true; el.playsInline = true; el.setAttribute('playsinline', ''); el.preload = 'auto'; el.src = p.vurl;
+  await Promise.race([once(el, 'loadeddata', 8000), el.play().then(() => el.pause()).catch(() => {})]);
+  if (el.readyState < 2) await once(el, 'loadeddata', 6000);
+  if (!el.videoWidth) throw new Error('vídeo');
+  p.vdur = el.duration || 0;
+  const w = once(el, 'seeked', 3000); el.currentTime = Math.min(.15, (el.duration || 1)/2); await w;
+  const c = document.createElement('canvas'); c.width = el.videoWidth; c.height = el.videoHeight;
+  c.getContext('2d').drawImage(el, 0, 0); el.removeAttribute('src'); el.load();
+  return c;
 }
 async function decode(file){
   try { return await createImageBitmap(file, {imageOrientation:'from-image'}); }
@@ -278,7 +394,7 @@ function toBlob(src, W, H, crop, q=.88){
   return new Promise(r => work.toBlob(r, 'image/jpeg', q));
 }
 const fit = (src, M) => { const k = Math.min(1, M/Math.max(src.width, src.height)); return [Math.round(src.width*k), Math.round(src.height*k)]; };
-let prepRun = 0;
+let prepRun = 0, notice = '';   // aviso que deve aparecer quando as fotos terminarem de carregar
 async function prepareAll(){
   const run = ++prepRun, todo = S.photos.filter(p => !p.big);
   let done = 0, bad = 0;
@@ -286,7 +402,7 @@ async function prepareAll(){
     if (run !== prepRun) return;
     if (todo.length > 1) setStatus(`Preparando fotos ${++done} de ${todo.length}…`);
     try {
-      const src = p.src || await decode(p.file);
+      const src = p.src || (p.video ? await videoFrame(p) : await decode(p.file));
       if (!src.width || !src.height) throw 0;
       p.aspect = src.width/src.height;
       p.thumb = URL.createObjectURL(await toBlob(src, 200, 200, true, .8));
@@ -297,12 +413,15 @@ async function prepareAll(){
       renderThumbs();
     } catch {
       bad++;
+      if (p.vurl) URL.revokeObjectURL(p.vurl);
       S.photos = S.photos.filter(x => x !== p);
       renderThumbs();
     }
   }
   if (run === prepRun){
-    setStatus(bad ? `${bad} foto${bad>1?'s':''} não pôde${bad>1?'ram':''} ser aberta${bad>1?'s':''} neste navegador.` : '');
+    const msg = [notice, bad ? `${bad} arquivo${bad>1?'s':''} não pôde${bad>1?'ram':''} ser aberto${bad>1?'s':''} neste navegador.` : ''].filter(Boolean).join(' ');
+    notice = '';
+    if (msg) flash(msg); else setStatus('');
     if (!S.photos.length){ loadDemo(); prepareAll(); renderThumbs(); }
     refresh();
   }
@@ -326,31 +445,46 @@ function loadDemo(){ S.photos = Array.from({length:8}, (_, i) => ({id:'d'+i, dem
 async function addFiles(files){
   const list = [...files];
   if (!list.length) return;
-  const ok = [];
-  for (const f of list) if (await isImage(f)) ok.push(f);
-  const refused = list.length - ok.length;
-  if (!ok.length){ flash('Esses arquivos não são fotos válidas (até 30 MB cada).'); return; }
+  const ok = [], rico = S.model === 'rico'; let vids = 0;
+  for (const f of list){ const k = await mediaKind(f); if (k === 'video' && !rico) vids++; else if (k) ok.push([f, k]); }
+  const refused = list.length - ok.length - vids;
+  if (!ok.length){
+    flash(vids && !refused ? 'Vídeos só funcionam no modelo Rico. Aqui, escolha fotos.'
+      : rico ? 'Esses arquivos não são fotos ou vídeos válidos (foto até 30 MB, vídeo até 300 MB).' : 'Esses arquivos não são fotos válidas (até 30 MB cada).');
+    return;
+  }
   if (S.demo){ S.photos = []; S.demo = false; clearCache(); }
-  const room = MAX - S.photos.length;
+  const room = Math.max(0, maxN() - S.photos.length);
   const msgs = [];
-  if (refused) msgs.push(`${refused} arquivo${refused>1?'s':''} ignorado${refused>1?'s':''} (não é foto ou passa de 30 MB).`);
-  if (ok.length > room) msgs.push(`Limite de ${MAX} fotos: ${ok.length - room} ficaram de fora.`);
-  if (msgs.length) flash(msgs.join(' '));
-  for (const f of ok.slice(0, Math.max(0, room))) S.photos.push({id: ++uid, file:f});
+  if (vids) msgs.push(`${vids} vídeo${vids>1?'s':''} ignorado${vids>1?'s':''}: vídeos só funcionam no modelo Rico.`);
+  if (refused) msgs.push(`${refused} arquivo${refused>1?'s':''} ignorado${refused>1?'s':''} (formato não aceito ou grande demais).`);
+  if (ok.length > room) msgs.push(rico ? (room ? `O modelo Rico usa ${RC.slots} arquivos: ${ok.length - room} ficaram de fora.` : `O modelo Rico já tem os ${RC.slots} arquivos. Apague algum pra trocar.`)
+    : `Limite de ${MAX} fotos: ${ok.length - room} ficaram de fora.`);
+  notice = msgs.join(' '); if (notice) flash(notice);
+  for (const [f, k] of ok.slice(0, Math.max(0, room)))
+    S.photos.push(k === 'video' ? {id: ++uid, file:f, video:true, vurl:URL.createObjectURL(f)} : {id: ++uid, file:f});
   renderThumbs(); prepareAll(); restart();
+}
+
+function dropMedia(p){
+  if (p.thumb?.startsWith('blob:')) URL.revokeObjectURL(p.thumb);
+  if (p.el){ p.el.pause(); p.el.removeAttribute('src'); p.el.load(); }
+  if (p.vurl) URL.revokeObjectURL(p.vurl);
 }
 
 // =============== interface ===============
 function renderThumbs(){
   const real = S.demo ? [] : S.photos;
   $('thumbs').innerHTML = real.map((p, i) =>
-    `<div class="th${S.model==='colagem' && i >= C.slots ? ' off' : ''}" data-id="${p.id}"${p.thumb && p.thumb.startsWith('blob:') ? ` style="background-image:url('${p.thumb}')"` : ''}><span>${i+1}</span><button type="button" aria-label="Remover foto ${i+1}" data-rm="${p.id}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></div>`).join('');
+    `<div class="th${(S.model==='colagem' && i >= C.slots) || (S.model==='rico' && i >= RC.slots) ? ' off' : ''}${p.video ? ' vd' : ''}" data-id="${p.id}"${p.thumb && p.thumb.startsWith('blob:') ? ` style="background-image:url('${p.thumb}')"` : ''}><span>${i+1}</span><button type="button" aria-label="Remover foto ${i+1}" data-rm="${p.id}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></div>`).join('');
   const h = [];
   if (real.length > 1) h.push('Segure e arraste pra mudar a ordem.');
   if (S.model === 'colagem' && real.length > C.slots) h.push(`A colagem usa as ${C.slots} primeiras.`);
   if (S.model === 'colagem' && real.length && real.length < 12) h.push('Com menos de 12 fotos, elas se repetem.');
+  if (S.model === 'rico' && real.length > RC.slots) h.push(`Este modelo usa só ${RC.slots}: apague ${real.length - RC.slots} pra ficar do jeito que quiser (senão, entram as ${RC.slots} primeiras).`);
+  if (S.model === 'rico' && real.length && real.length < RC.slots) h.push(`Com menos de ${RC.slots}, elas se repetem.`);
   $('hint').textContent = h.join(' '); $('hint').hidden = !h.length;
-  $('count').textContent = real.length ? `${real.length}/${MAX}` : '';
+  $('count').textContent = real.length ? `${real.length}/${maxN()}` : '';
   $('demoTag').hidden = !S.demo;
   refresh();
 }
@@ -358,6 +492,7 @@ function refresh(){
   const n = S.photos.length;
   $('info').textContent = S.demo ? 'Prévia com fotos de exemplo'
     : S.model === 'colagem' ? `${n} foto${n===1?'':'s'} · 9 s com áudio`
+    : S.model === 'rico' ? `${n} arquivo${n===1?'':'s'} · 10 s com áudio`
     : `${n} foto${n===1?'':'s'} · ${dur().toFixed(1).replace('.',',')} s`;
   const ready = !S.demo && n >= 2;
   $('go').disabled = !ready;
@@ -369,13 +504,29 @@ let flashT; function flash(t){ setStatus(t); clearTimeout(flashT); flashT = setT
 function setModel(m){
   S.model = m;
   $('models').querySelectorAll('.mo').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === m));
-  const col = m === 'colagem';
-  $('txtZoom').hidden = col; $('txtCol').hidden = !col;
-  $('stFmt').hidden = col; $('stSpd').hidden = col; $('stMus').hidden = col;
-  soundOff(); syncAudio(col);
+  const col = m === 'colagem', rico = m === 'rico', fixed = col || rico;
+  $('txtZoom').hidden = fixed; $('txtCol').hidden = !col; $('txtRico').hidden = !rico;
+  $('stFmt').hidden = fixed; $('stSpd').hidden = fixed; $('stMus').hidden = fixed;
+  S.photos.forEach(p => p.el && !p.el.paused && p.el.pause()); rCur = -1;
+  $('file').accept = rico ? IMG_ACCEPT + VID_ACCEPT : IMG_ACCEPT;
+  $('dzT').textContent = rico ? 'Adicionar fotos ou vídeos' : 'Adicionar fotos';
+  $('dzS').textContent = rico ? `Toque ou arraste aqui · ${RC.slots} fotos ou vídeos. Eles ficam só no seu aparelho.` : `Toque ou arraste aqui · até ${MAX} fotos. Elas ficam só no seu aparelho.`;
+  $('h-fot').textContent = rico ? 'Fotos e vídeos' : 'Fotos';
+  if (!rico && !S.demo && S.photos.some(p => p.video)){      // vídeos só no Rico
+    const vs = S.photos.filter(p => p.video);
+    vs.forEach(dropMedia); S.photos = S.photos.filter(p => !p.video); clearCache();
+    flash(`${vs.length} vídeo${vs.length>1?'s':''} tirado${vs.length>1?'s':''}: vídeos só funcionam no modelo Rico.`);
+    if (!S.photos.length){ loadDemo(); prepareAll(); }
+  }
+  soundOff(); syncAudio(fixed);
   sizePreview(); renderThumbs(); restart();
 }
 $('models').onclick = e => { const b = e.target.closest('.mo'); if (b && b.dataset.k !== S.model) setModel(b.dataset.k); };
+$('gender').onclick = e => {
+  const b = e.target.closest('button'); if (!b || S.gender === b.dataset.k) return;
+  S.gender = b.dataset.k;
+  $('gender').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+};
 
 function seg(el, obj, key, label, after){
   el.innerHTML = Object.entries(obj).map(([k, v]) => `<button type="button" data-k="${k}" aria-pressed="${S[key]===k}">${label(v)}</button>`).join('');
@@ -396,7 +547,8 @@ function renderFonts(){
 $('fonts').onclick = e => { const b = e.target.closest('.fo'); if (!b) return; S.font = b.dataset.k; renderFonts(); loadFonts(); };
 function loadFonts(){
   const f = FONTS.find(x => x.id === S.font);
-  return Promise.all([document.fonts.load(`48px "${f.fam}"`, 'meu 2026 em fotos ãçé'), document.fonts.load('100px Anton', 'ESSE FOI MEU 2026 WORK')]).catch(() => {});
+  return Promise.all([document.fonts.load(`48px "${f.fam}"`, 'meu 2026 em fotos ãçé'), document.fonts.load('100px Anton', 'ESSE FOI MEU 2026 WORK'),
+    document.fonts.load(`600 50px ${RC.small}`, 'I want to be rich em 2027 eu quero ser rica'), document.fonts.load(`500 50px ${RC.big}`, 'MEMÓRIAS DIVERSÃO SAÚDE')]).catch(() => {});
 }
 ['tl','tr'].forEach(id => $(id).addEventListener('input', renderFonts));
 
@@ -409,7 +561,7 @@ drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
 $('thumbs').addEventListener('click', e => {
   const id = e.target.closest('[data-rm]')?.dataset.rm; if (!id) return;
   const p = S.photos.find(x => String(x.id) === id);
-  if (p?.thumb) URL.revokeObjectURL(p.thumb);
+  if (p) dropMedia(p);
   S.photos = S.photos.filter(x => x !== p);
   clearCache();
   if (!S.photos.length){ loadDemo(); prepareAll(); }
@@ -437,13 +589,14 @@ function parseADTS(u8){
 }
 const AUDIO_FILES = {
   colagem:'audio/colagem.aac',
+  rico:'audio/rico.aac',
   vintage:'audio/vintage-vuitton.aac',
   familia:'audio/a-grande-familia.aac',
 };
 const MUSICS = {
   none:{name:'Sem música'},
-  vintage:{name:'Vintage Vuitton', by:'earfzilla', len:85},
-  familia:{name:'A Grande Família', by:'Dudu Nobre', len:168},
+  vintage:{name:'Vintage Vuitton', by:'earfzilla', len:85, tip:'para o recap do seu ano'},
+  familia:{name:'A Grande Família', by:'Dudu Nobre', len:168, tip:'para o recap do seu trabalho'},
 };
 const audioCache = {};
 function getAudio(id){
@@ -456,7 +609,7 @@ function getAudio(id){
   if (!audioCache[id]) audioCache[id] = bin().catch(alt)
     .then(buf => {
       const u8 = new Uint8Array(buf);
-      const a = {id, u8, exact:id === 'colagem', url:URL.createObjectURL(new Blob([u8], {type:'audio/aac'})), ...parseADTS(u8)};
+      const a = {id, u8, exact:id === 'colagem' || id === 'rico', url:URL.createObjectURL(new Blob([u8], {type:'audio/aac'})), ...parseADTS(u8)};
       if (!a.frames.length) throw new Error('áudio');
       a.dur = a.frames.length*1024/a.sampleRate;
       return a;
@@ -464,7 +617,7 @@ function getAudio(id){
     .catch(e => { delete audioCache[id]; throw e; });
   return audioCache[id];
 }
-const trackId = () => S.model === 'colagem' ? 'colagem' : (S.music !== 'none' ? S.music : null);
+const trackId = () => S.model === 'colagem' ? 'colagem' : S.model === 'rico' ? 'rico' : (S.music !== 'none' ? S.music : null);
 
 const aud = new Audio(); aud.loop = true; aud.preload = 'auto';
 let soundOn = false, audioReady = null;
@@ -562,7 +715,7 @@ function tick(now){
   if (exporting){ requestAnimationFrame(tick); return; }
   const D = dur();
   let t;
-  if (soundOn && S.model === 'colagem') t = aud.currentTime;
+  if (soundOn && (S.model === 'colagem' || S.model === 'rico')) t = aud.currentTime;
   else {
     t = playing ? (now - t0)/1000 : pausedAt;
     if (D && t > D + .7){ t0 = now; t = 0; if (soundOn){ aud.currentTime = 0; aud.volume = 1; } }
@@ -573,6 +726,7 @@ function tick(now){
   const ahead = needed(t);
   if (S.model === 'zoom'){ const s = zState(t, S.photos.length); for (let i = s.k-3; i <= Math.min(S.photos.length-1, s.k+2); i++) if (i >= 0) getSync(i); }
   else for (const i of needed(Math.min(D, t + .4))) getSync(i);
+  if (S.model === 'rico') ricoSync(t, playing || soundOn);
   ahead.forEach(getSync);
   render(pctx, pv.width, pv.height, t, getSync);
   requestAnimationFrame(tick);
@@ -588,6 +742,7 @@ const ICON_PLAY = '<path d="M4.5 2.8v10.4a.8.8 0 0 0 1.2.7l8.4-5.2a.8.8 0 0 0 0-
 $('play').onclick = () => {
   playing = !playing;
   if (playing) t0 = performance.now() - pausedAt*1000; else { pausedAt = (performance.now() - t0)/1000; soundOff(); }
+  rCur = -1;
   $('play').setAttribute('aria-label', playing ? 'Pausar prévia' : 'Tocar prévia');
   $('playIco').innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
 };
@@ -625,6 +780,7 @@ async function encodeWebCodecs(W, H, A, onp){
     if (err) throw err;
     const t = i/FPS;
     // desenha só depois que as fotos deste quadro estão carregadas (evita o "piscar")
+    if (S.model === 'rico') await ricoSeek(t);
     const idx = needed(t), bms = await Promise.all(idx.map(j => load(S.photos[j])));
     const got = new Map(idx.map((j, n) => [j, bms[n]]));
     render(ctx, W, H, t, j => got.get(j) || cacheGet(j));
@@ -678,6 +834,7 @@ async function encodeRecorder(W, H, A, onp){
       const t = a2 && A.exact ? a2.currentTime : (now - start)/1000;
       if (cancel || t >= D - .02 || (a2 && a2.ended)){ res(); return; }
       for (const i of needed(Math.min(D, t + .4))) getSync(i);
+      if (S.model === 'rico') ricoSync(t, true);
       render(ctx, W, H, t, getSync); onp(t/D);
       requestAnimationFrame(step);
     };
@@ -710,7 +867,7 @@ $('go').onclick = async () => {
   $('prog').style.width = '0'; $('pct').textContent = '0%';
   setPhase('work'); modal(true);
   try { wake = await navigator.wakeLock?.request('screen'); } catch {}   // tela não apaga no meio
-  await loadFonts(); cCal = null;
+  await loadFonts(); cCal = null; rCal = null;
   const {w, h} = dims();
   const onp = p => { const v = Math.min(1, p)*100; $('prog').style.width = v.toFixed(1) + '%'; $('pct').textContent = Math.floor(v) + '%'; };
   try {
@@ -764,14 +921,14 @@ seg($('speeds'), SPEEDS, 'speed', v => `${v.name}<small>${v.d.toFixed(2).replace
 $('musics').innerHTML = Object.entries(MUSICS).map(([k, m]) =>
   `<button type="button" class="mu" data-k="${k}" aria-pressed="${S.music===k}"><span class="ic" aria-hidden="true">${k === 'none'
     ? '<svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>'
-    : '<svg viewBox="0 0 20 20"><path d="M8 14.5V4.5l8-1.8v10"/><circle cx="6" cy="14.5" r="2"/><circle cx="14" cy="12.7" r="2"/></svg>'}</span><span class="tx"><b>${m.name}</b>${m.by ? `<small>${m.by}</small>` : ''}</span>${m.len ? `<span class="len">${Math.floor(m.len/60)}:${String(m.len%60).padStart(2,'0')}</span>` : ''}<span class="ck" aria-hidden="true"></span></button>`).join('');
+    : '<svg viewBox="0 0 20 20"><path d="M8 14.5V4.5l8-1.8v10"/><circle cx="6" cy="14.5" r="2"/><circle cx="14" cy="12.7" r="2"/></svg>'}</span><span class="tx"><b>${m.name}</b>${m.by ? `<small>${m.by}</small>` : ''}${m.tip ? `<em class="tip">${m.tip}</em>` : ''}</span>${m.len ? `<span class="len">${Math.floor(m.len/60)}:${String(m.len%60).padStart(2,'0')}</span>` : ''}<span class="ck" aria-hidden="true"></span></button>`).join('');
 $('musics').onclick = e => {
   const b = e.target.closest('.mu'); if (!b || S.music === b.dataset.k) return;
   S.music = b.dataset.k;
   $('musics').querySelectorAll('.mu').forEach(x => x.setAttribute('aria-pressed', x === b));
   soundOff(); syncAudio(true);
 };
-renderFonts(); loadFonts().then(() => cCal = null);
+renderFonts(); loadFonts().then(() => { cCal = null; rCal = null; });
 loadDemo(); setModel('zoom'); prepareAll();
 requestAnimationFrame(tick);
 
