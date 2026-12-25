@@ -400,7 +400,7 @@ async function prepareAll(){
   let done = 0, bad = 0;
   for (const p of todo){
     if (run !== prepRun) return;
-    if (todo.length > 1) setStatus(`Preparando fotos ${++done} de ${todo.length}…`);
+    ++done; refresh();
     try {
       const src = p.src || (p.video ? await videoFrame(p) : await decode(p.file));
       if (!src.width || !src.height) throw 0;
@@ -476,7 +476,7 @@ function dropMedia(p){
 function renderThumbs(){
   const real = S.demo ? [] : S.photos;
   $('thumbs').innerHTML = real.map((p, i) =>
-    `<div class="th${(S.model==='colagem' && i >= C.slots) || (S.model==='rico' && i >= RC.slots) ? ' off' : ''}${p.video ? ' vd' : ''}" data-id="${p.id}"${p.thumb && p.thumb.startsWith('blob:') ? ` style="background-image:url('${p.thumb}')"` : ''}><span>${i+1}</span><button type="button" aria-label="Remover foto ${i+1}" data-rm="${p.id}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></div>`).join('');
+    `<div class="th${(S.model==='colagem' && i >= C.slots) || (S.model==='rico' && i >= RC.slots) ? ' off' : ''}${p.video ? ' vd' : ''}${!p.big && !p.demo ? ' ld' : ''}" data-id="${p.id}"${p.thumb && p.thumb.startsWith('blob:') ? ` style="background-image:url('${p.thumb}')"` : ''}><span>${i+1}</span><button type="button" aria-label="Remover foto ${i+1}" data-rm="${p.id}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></div>`).join('');
   const h = [];
   if (real.length > 1) h.push('Segure e arraste pra mudar a ordem.');
   if (S.model === 'colagem' && real.length > C.slots) h.push(`A colagem usa as ${C.slots} primeiras.`);
@@ -488,15 +488,25 @@ function renderThumbs(){
   $('demoTag').hidden = !S.demo;
   refresh();
 }
+function pendingInfo(){
+  const pend = S.demo ? [] : S.photos.filter(p => !p.big);
+  if (!pend.length) return null;
+  const vids = pend.filter(p => p.video).length, total = S.photos.filter(p => !p.demo).length, ready = total - pend.length;
+  const what = vids === pend.length ? (vids > 1 ? 'vídeos' : 'vídeo') : vids ? 'fotos e vídeos' : (pend.length > 1 ? 'fotos' : 'foto');
+  return {txt:`Carregando ${what}…`, short:what === 'fotos e vídeos' ? 'Carregando…' : `Carregando ${what}…`, sub:`${ready} de ${total} prontos`};
+}
 function refresh(){
-  const n = S.photos.length;
+  const n = S.photos.length, pend = pendingInfo();
   $('info').textContent = S.demo ? 'Prévia com fotos de exemplo'
     : S.model === 'colagem' ? `${n} foto${n===1?'':'s'} · 9 s com áudio`
     : S.model === 'rico' ? `${n} arquivo${n===1?'':'s'} · 10 s com áudio`
     : `${n} foto${n===1?'':'s'} · ${dur().toFixed(1).replace('.',',')} s`;
-  const ready = !S.demo && n >= 2;
+  // enquanto fotos/vídeos carregam: aviso no meio da prévia + botão travado com ícone girando
+  $('ldTag').hidden = !pend; if (pend){ $('ldTxt').textContent = pend.short; $('ldSub').textContent = pend.sub; }
+  $('go').classList.toggle('busy', !!pend);
+  const ready = !S.demo && n >= 2 && !pend;
   $('go').disabled = !ready;
-  $('goLabel').textContent = S.demo ? 'Adicione fotos' : n === 1 ? 'Mínimo 2 fotos' : 'Exportar vídeo';
+  $('goLabel').textContent = pend ? pend.txt : S.demo ? 'Adicione fotos' : n === 1 ? 'Mínimo 2 fotos' : 'Exportar vídeo';
 }
 function setStatus(t){ $('status').textContent = t; }
 let flashT; function flash(t){ setStatus(t); clearTimeout(flashT); flashT = setTimeout(() => setStatus(''), 6000); }
